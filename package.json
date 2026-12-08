@@ -20,7 +20,7 @@
   },
   "homepage": "https://github.com/kaovilai/github-bot-command-palette#readme",
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "crx3": "^2.0.0"
   },
   "dependencies": {
