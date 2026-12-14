@@ -23,6 +23,17 @@ test('injectGlobalCommandBar honors the below-comment-box position', () => {
   assert.match(contentJs, /container\.insertBefore\(bar, container\.firstChild\)/);
 });
 
+test('Files-changed views never get a composer-less fallback bar', () => {
+  // Once the review drawer closes there is no textarea on /changes or /files.
+  // Commands route through fillComment()/queueAutoSubmit(), which need one —
+  // so a fallback bar there could only toast "No comment box found". The
+  // Files view must bail out before the discussion/body fallback.
+  assert.match(contentJs, /if \(isFilesView\(\)\) return;/);
+  assert.match(contentJs, /function isFilesView\(\)/);
+  // The page fallback must stay limited to real conversation containers.
+  assert.doesNotMatch(contentJs, /#diff-comparison-viewer-container/);
+});
+
 test('settings only offers button positions content.js implements', () => {
   assert.match(settingsHtml, /value="above-comment-box">Above comment box</);
   assert.match(settingsHtml, /value="below-comment-box">Below comment box</);

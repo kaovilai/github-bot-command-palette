@@ -14,6 +14,10 @@
 </head>
 <body>
 <main>
+  <!-- Base-branch hint, as the live PR header renders it: keeps
+       detectTargetBranch() on the DOM path so inject() never falls back to
+       the PR API lookup (which tests stub to 404). -->
+  <a href="/velero-io/velero/tree/main">velero:main</a>
   <div class="diff-region" role="region" aria-label="pkg/restore/restore.go">
     <h3>pkg/restore/restore.go</h3>
     <table role="grid" aria-label="Diff for: pkg/restore/restore.go">
@@ -22,10 +26,15 @@
   </div>
 
   <!-- The review drawer exactly as the new UI renders it: a plain
-       div[role="dialog"][aria-modal="true"], no legacy IDs anywhere -->
+       div[role="dialog"][aria-modal="true"], no legacy IDs anywhere. The
+       composer fieldset is wrapped in GitHub's <slash-command-expander>
+       custom element (inside its js-slash-command-surface container) — the
+       command bar must land before the expander, never inside it. -->
   <div role="dialog" aria-modal="true" class="prc-AnchoredOverlay-AnchoredOverlay-fYg9Z prc-Overlay-Overlay-jfs-T" aria-label="Finish your review">
     <h1>Finish your review</h1>
     <button type="button" aria-label="Close">×</button>
+    <div class="js-slash-command-surface slashCommandContainer__Ph">
+    <slash-command-expander>
     <fieldset>
       <legend>Add review comment</legend>
       <div role="tablist" aria-label="View mode">
@@ -40,6 +49,8 @@
       </span>
       <button type="button">Paste, drop, or click to add files</button>
     </fieldset>
+    </slash-command-expander>
+    </div>
     <fieldset>
       <legend>Review event</legend>
       <label><input type="radio" name="reviewEvent" value="comment" checked> Comment</label>
