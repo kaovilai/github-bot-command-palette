@@ -245,3 +245,82 @@ test('new Changes: closing the drawer leaves no command-less orphan bar', async 
     await context.close();
   }
 });
+
+test('new Overview: drawer close restores a bar the drawer had displaced', async () => {
+  test.setTimeout(180000);
+  const { context } = await launchWithExtension();
+  try {
+    const page = await context.newPage();
+    await page.route(OVERVIEW_URL, route => route.fulfill({
+      status: 200, contentType: 'text/html; charset=utf-8', body: OVERVIEW_HTML,
+    }));
+
+    await page.goto(OVERVIEW_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await expect(page.locator('.ghbcp-command-bar')).toBeVisible({ timeout: 60000 });
+
+    // Drawer-open state where the page composer is not targetable: the
+    // global bar is removed (findCommentTextarea({skipDialog}) returns null)
+    // and only the dialog bar exists. This is the state the dialog-removal
+    // re-inject exists for — deleting that handler strands it.
+    await page.evaluate(() => {
+      const form = document.querySelector('form[aria-label="Add comment form"]');
+      if (form) form.style.display = 'none';
+      const dlg = document.createElement('div');
+      dlg.setAttribute('role', 'dialog');
+      dlg.setAttribute('aria-modal', 'true');
+      dlg.innerHTML = '<h1>Finish your review</h1>' +
+        '<textarea placeholder="Leave a comment" aria-label="Markdown value"></textarea>';
+      document.body.appendChild(dlg);
+    });
+    const dialog = page.locator('div[role="dialog"][aria-modal="true"]');
+    await expect(dialog.locator('.ghbcp-command-bar')).toBeVisible({ timeout: 30000 });
+    // Exactly one bar total: the composer's own was displaced by the drawer.
+    await expect(page.locator('.ghbcp-command-bar')).toHaveCount(1);
+
+    // Close the drawer and bring the composer back. The removal handler must
+    // re-inject the composer bar — without it the page keeps zero bars until
+    // the next SPA navigation, and this assertion fails.
+    await page.evaluate(() => {
+      const dlg = document.querySelector('div[role="dialog"][aria-modal="true"]');
+      if (dlg) dlg.remove();
+      const form = document.querySelector('form[aria-label="Add comment form"]');
+      if (form) form.style.display = '';
+    });
+    await expect(page.locator('.ghbcp-command-bar')).toBeVisible({ timeout: 30000 });
+    const placement = await page.evaluate(() => {
+      const b = document.querySelector('.ghbcp-command-bar');
+      const form = document.querySelector('form[aria-label="Add comment form"]');
+      if (!b || !form) return null;
+      const section = form.closest('section');
+      return {
+        inSection: !!section && section.contains(b),
+        precedesForm: !!(b.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING),
+        insideForm: !!b.closest('form'),
+      };
+    });
+    expect(placement).toEqual({ inSection: true, precedesForm: true, insideForm: false });
+
+    // The ghbcp-* exclusion: tearing down one of our own overlays must NOT
+    // trigger a re-inject (that would loop: teardown -> reinject -> teardown).
+    // Observable as node identity — a re-inject removes and re-creates the
+    // bar, so the captured node going stale means the exclusion regressed.
+    const barHandle = await page.evaluateHandle(() => document.querySelector('.ghbcp-command-bar'));
+    await page.evaluate(() => {
+      const overlay = document.createElement('div');
+      overlay.className = 'ghbcp-text-modal-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.innerHTML = '<textarea></textarea>';
+      document.body.appendChild(overlay);
+      overlay.remove();
+    });
+    await page.waitForTimeout(1000);
+    const barUnchanged = await page.evaluate(
+      node => node.isConnected && node.classList.contains('ghbcp-command-bar'),
+      barHandle);
+    expect(barUnchanged).toBe(true);
+    await expect(page.locator('.ghbcp-command-bar')).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});
