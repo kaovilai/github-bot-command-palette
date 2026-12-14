@@ -211,7 +211,7 @@ test('new Changes: review drawer gets the command bar', async () => {
   }
 });
 
-test('new Changes: closing the drawer re-anchors the bar to the diff container', async () => {
+test('new Changes: closing the drawer leaves no command-less orphan bar', async () => {
   test.setTimeout(180000);
   const { context } = await launchWithExtension();
   try {
@@ -229,23 +229,18 @@ test('new Changes: closing the drawer re-anchors the bar to the diff container',
     const dialog = page.locator('div[role="dialog"][aria-modal="true"]');
     await expect(dialog.locator('.ghbcp-command-bar')).toBeVisible({ timeout: 60000 });
 
-    // Closing the drawer unmounts our bar with it. The removal must trigger a
-    // re-inject that puts the bar at the top of the diff view — the legacy
-    // conversation containers (.js-discussion, .container-xl, …) no longer
-    // exist on this layout, so without #diff-comparison-viewer-container the
-    // bar would land above the page header instead.
+    // Closing the drawer unmounts our bar with it. Nothing may be re-injected
+    // in its place: the Files view has no comment textarea once the drawer is
+    // gone, so those buttons could only toast "No comment box found" — and the
+    // legacy conversation containers the body fallback used to target no
+    // longer exist on this layout.
     await page.evaluate(() => {
       const dlg = document.querySelector('div[role="dialog"][aria-modal="true"]');
       if (dlg) dlg.remove();
     });
-    const anchored = page.locator('#diff-comparison-viewer-container > .ghbcp-command-bar');
-    await expect(anchored).toHaveCount(1, { timeout: 30000 });
-
-    const bodyChild = await page.evaluate(() => {
-      const first = document.body.firstElementChild;
-      return !!(first && first.classList && first.classList.contains('ghbcp-command-bar'));
-    });
-    expect(bodyChild).toBe(false);
+    // Give the removal-triggered re-inject its debounce window to run.
+    await page.waitForTimeout(1500);
+    await expect(page.locator('.ghbcp-command-bar')).toHaveCount(0);
   } finally {
     await context.close();
   }

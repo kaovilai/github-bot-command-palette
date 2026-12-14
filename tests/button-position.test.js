@@ -23,13 +23,15 @@ test('injectGlobalCommandBar honors the below-comment-box position', () => {
   assert.match(contentJs, /container\.insertBefore\(bar, container\.firstChild\)/);
 });
 
-test('drawer-closed Files tab falls back to the diff container, not <body>', () => {
-  // The new Files-changed layout has none of the legacy conversation
-  // containers, only #diff-comparison-viewer-container. Without it the
-  // no-composer/no-dialog state falls through to the document.body insert,
-  // which puts the bar above the page header.
-  assert.match(contentJs, /#diff-comparison-viewer-container/);
-  assert.match(contentJs, /\.js-discussion, \.pull-discussion-timeline, #discussion_bucket, #diff-comparison-viewer-container, \.container-xl/);
+test('Files-changed views never get a composer-less fallback bar', () => {
+  // Once the review drawer closes there is no textarea on /changes or /files.
+  // Commands route through fillComment()/queueAutoSubmit(), which need one —
+  // so a fallback bar there could only toast "No comment box found". The
+  // Files view must bail out before the discussion/body fallback.
+  assert.match(contentJs, /if \(isFilesView\(\)\) return;/);
+  assert.match(contentJs, /function isFilesView\(\)/);
+  // The page fallback must stay limited to real conversation containers.
+  assert.doesNotMatch(contentJs, /#diff-comparison-viewer-container/);
 });
 
 test('settings only offers button positions content.js implements', () => {

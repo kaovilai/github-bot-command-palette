@@ -3791,13 +3791,14 @@ function mergeCollapsedState(storedKeys, recentToggles) {
     // in the review drawer). injectReviewDialogBar() / injectReviewToolbar()
     // own that surface — never dump a stray bar at the top of <body>.
     if (document.querySelector('div[role="dialog"][aria-modal="true"]')) return;
+    // Files-changed views have no composer at all once the drawer closes.
+    // Every command button routes through fillComment()/queueAutoSubmit(),
+    // which need a textarea — a bar injected here would only toast "No
+    // comment box found". Leave the surface to the drawer.
+    if (isFilesView()) return;
 
-    // Fallback: inject at top of discussion timeline or PR body. The new
-    // Files-changed view drops every one of the legacy conversation
-    // containers and keeps only `#diff-comparison-viewer-container`, so
-    // without it the drawer-closed surface (no composer, no dialog) would
-    // fall through to the `document.body` insert above the page header.
-    const fallback = document.querySelector('.js-discussion, .pull-discussion-timeline, #discussion_bucket, #diff-comparison-viewer-container, .container-xl');
+    // Fallback: inject at top of discussion timeline or PR body
+    const fallback = document.querySelector('.js-discussion, .pull-discussion-timeline, #discussion_bucket, .container-xl');
     if (fallback) {
       fallback.insertBefore(bar, fallback.firstChild);
     } else {
@@ -4191,11 +4192,21 @@ function mergeCollapsedState(storedKeys, recentToggles) {
     return null;
   }
 
+  /**
+   * True on a pull request's Files-changed view (legacy `/files`, new
+   * `/changes`, or any page already rendering the diff viewer). Those views
+   * carry no page-level comment composer — commenting lives in the review
+   * drawer — so every command surface there must come from the drawer.
+   * @returns {boolean}
+   */
+  function isFilesView() {
+    return window.location.pathname.includes('/files') ||
+           window.location.pathname.includes('/changes') ||
+           !!document.querySelector('.js-diff-progressive-container, [data-testid="file-diff"], [role="grid"][aria-label^="Diff for:"]');
+  }
+
   function injectReviewToolbar(profiles, extraCommands) {
-    const isFilesTab = window.location.pathname.includes('/files') ||
-                       window.location.pathname.includes('/changes') ||
-                       document.querySelector('.js-diff-progressive-container, [data-testid="file-diff"], [role="grid"][aria-label^="Diff for:"]');
-    if (!isFilesTab) return;
+    if (!isFilesView()) return;
 
     // Replace a previous toolbar instead of skipping, so a config change
     // (settings-poll re-render) refreshes its commands — except while a
@@ -4708,9 +4719,11 @@ function mergeCollapsedState(storedKeys, recentToggles) {
         // Our own teardown/replace removes ghbcp nodes; those must not loop.
         if (/\bghbcp-/.test(cls)) continue;
         // A review drawer closing unmounts our dialog bar with it. Removals
-        // are otherwise invisible to this observer, so the Files tab would
-        // sit with no bot surface until the next SPA navigation — reinject
-        // once the drawer-shaped node is gone.
+        // are otherwise invisible to this observer, so a page that still has
+        // a composer (the Overview) would sit with no bar until the next SPA
+        // navigation — reinject once the drawer-shaped node is gone. On the
+        // Files view the reinject correctly renders nothing: the drawer owns
+        // that surface.
         if ((node.matches && node.matches('div[role="dialog"]')) ||
             (node.querySelector && node.querySelector('div[role="dialog"]'))) {
           shouldReinject = true;
