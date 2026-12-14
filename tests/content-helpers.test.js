@@ -179,7 +179,8 @@ test('findRehearsalJobMatch: returns null for empty/null entries or shortName', 
 
 function chain(styles) {
   // styles[0] is the starting element, last is the dialog (`stop`).
-  const nodes = styles.map((style, i) => ({ id: i, style, parentElement: null }));
+  // Entries may carry `tagName` alongside their computed style.
+  const nodes = styles.map(({ tagName = 'DIV', ...style }, i) => ({ id: i, tagName, style, parentElement: null }));
   nodes.forEach((n, i) => { n.parentElement = nodes[i + 1] || null; });
   const getStyle = (el) => el.style;
   return { nodes, getStyle };
@@ -217,6 +218,30 @@ test('findOwnRowAnchor: inline-flex row (default direction) is climbed', () => {
 test('findOwnRowAnchor: never climbs to or above the dialog', () => {
   const { nodes, getStyle } = chain([{ display: 'block' }, { display: 'flex', flexDirection: 'row' }, { display: 'flex', flexDirection: 'row' }]);
   // stop = nodes[2]; node[1]'s parent is the stop, so it must stay at nodes[1].
+  assert.equal(findOwnRowAnchor(nodes[0], nodes[2], getStyle), nodes[1]);
+});
+
+test('findOwnRowAnchor: climbs out of a custom-element wrapper (slash-command-expander)', () => {
+  // New review drawer: textarea -> fieldset -> <slash-command-expander> (display
+  // inline, so the flex test alone would stop here) -> surface div -> dialog.
+  // The bar must land before the custom element, not inside it.
+  const { nodes, getStyle } = chain([
+    { tagName: 'FIELDSET', display: 'block' },
+    { tagName: 'SLASH-COMMAND-EXPANDER', display: 'inline' },
+    { display: 'block' },
+    { display: 'block' }
+  ]);
+  assert.equal(findOwnRowAnchor(nodes[0], nodes[3], getStyle), nodes[1]);
+});
+
+test('findOwnRowAnchor: custom-element climb still stops at the dialog', () => {
+  const { nodes, getStyle } = chain([
+    { tagName: 'FIELDSET', display: 'block' },
+    { tagName: 'SLASH-COMMAND-EXPANDER', display: 'inline' },
+    { display: 'block' }
+  ]);
+  // stop = the dialog (nodes[2]); the expander stays the anchor, so the bar is
+  // inserted as the dialog's direct child before it.
   assert.equal(findOwnRowAnchor(nodes[0], nodes[2], getStyle), nodes[1]);
 });
 

@@ -23,6 +23,15 @@ test('injectGlobalCommandBar honors the below-comment-box position', () => {
   assert.match(contentJs, /container\.insertBefore\(bar, container\.firstChild\)/);
 });
 
+test('drawer-closed Files tab falls back to the diff container, not <body>', () => {
+  // The new Files-changed layout has none of the legacy conversation
+  // containers, only #diff-comparison-viewer-container. Without it the
+  // no-composer/no-dialog state falls through to the document.body insert,
+  // which puts the bar above the page header.
+  assert.match(contentJs, /#diff-comparison-viewer-container/);
+  assert.match(contentJs, /\.js-discussion, \.pull-discussion-timeline, #discussion_bucket, #diff-comparison-viewer-container, \.container-xl/);
+});
+
 test('settings only offers button positions content.js implements', () => {
   assert.match(settingsHtml, /value="above-comment-box">Above comment box</);
   assert.match(settingsHtml, /value="below-comment-box">Below comment box</);

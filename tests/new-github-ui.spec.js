@@ -185,12 +185,67 @@ test('new Changes: review drawer gets the command bar', async () => {
     });
     expect(bodyChild).toBe(false);
 
+    // The drawer's composer is wrapped in GitHub's <slash-command-expander>
+    // custom element. The bar must be a sibling *before* that wrapper — inside
+    // it, the wrapper's own React render reconciles the bar away.
+    const placement = await page.evaluate(() => {
+      const bar = document.querySelector('div[role="dialog"] .ghbcp-command-bar');
+      const expander = document.querySelector('slash-command-expander');
+      return {
+        insideExpander: !!(bar && expander && expander.contains(bar)),
+        precedesExpander: !!(bar && expander &&
+          (bar.compareDocumentPosition(expander) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0),
+      };
+    });
+    expect(placement.insideExpander).toBe(false);
+    expect(placement.precedesExpander).toBe(true);
+
     // /lgtm must survive the navigation (sticky Prow detection) and the click
     // must fill the drawer's textarea.
     const lgtm = dialog.locator('.ghbcp-command-bar button', { hasText: 'LGTM' }).first();
     await expect(lgtm).toBeVisible({ timeout: 15000 });
     await lgtm.click();
     await expect(dialog.locator('textarea')).toHaveValue(/\/lgtm/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('new Changes: closing the drawer re-anchors the bar to the diff container', async () => {
+  test.setTimeout(180000);
+  const { context } = await launchWithExtension();
+  try {
+    const page = await context.newPage();
+    await page.route(OVERVIEW_URL, route => route.fulfill({
+      status: 200, contentType: 'text/html; charset=utf-8', body: OVERVIEW_HTML,
+    }));
+    await page.route(CHANGES_URL, route => route.fulfill({
+      status: 200, contentType: 'text/html; charset=utf-8', body: CHANGES_HTML,
+    }));
+
+    await page.goto(OVERVIEW_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await expect(page.locator('.ghbcp-command-bar')).toBeVisible({ timeout: 60000 });
+    await page.goto(CHANGES_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const dialog = page.locator('div[role="dialog"][aria-modal="true"]');
+    await expect(dialog.locator('.ghbcp-command-bar')).toBeVisible({ timeout: 60000 });
+
+    // Closing the drawer unmounts our bar with it. The removal must trigger a
+    // re-inject that puts the bar at the top of the diff view — the legacy
+    // conversation containers (.js-discussion, .container-xl, …) no longer
+    // exist on this layout, so without #diff-comparison-viewer-container the
+    // bar would land above the page header instead.
+    await page.evaluate(() => {
+      const dlg = document.querySelector('div[role="dialog"][aria-modal="true"]');
+      if (dlg) dlg.remove();
+    });
+    const anchored = page.locator('#diff-comparison-viewer-container > .ghbcp-command-bar');
+    await expect(anchored).toHaveCount(1, { timeout: 30000 });
+
+    const bodyChild = await page.evaluate(() => {
+      const first = document.body.firstElementChild;
+      return !!(first && first.classList && first.classList.contains('ghbcp-command-bar'));
+    });
+    expect(bodyChild).toBe(false);
   } finally {
     await context.close();
   }
