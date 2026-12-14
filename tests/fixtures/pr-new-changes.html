@@ -14,6 +14,10 @@
 </head>
 <body>
 <main>
+  <!-- Base-branch hint, as the live PR header renders it: keeps
+       detectTargetBranch() on the DOM path so inject() never falls back to
+       the PR API lookup (which tests stub to 404). -->
+  <a href="/velero-io/velero/tree/main">velero:main</a>
   <div class="diff-region" role="region" aria-label="pkg/restore/restore.go">
     <h3>pkg/restore/restore.go</h3>
     <table role="grid" aria-label="Diff for: pkg/restore/restore.go">

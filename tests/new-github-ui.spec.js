@@ -37,6 +37,17 @@ async function launchWithExtension() {
       `--load-extension=${EXTENSION_PATH}`,
     ],
   });
+  // The extension's MV3 service worker fetches remote state during inject()
+  // (plugin config, presubmit YAML, PR refs, live-logic manifest). Fixture
+  // page.route()s never see those — they run in the page, not the worker —
+  // but context.route() intercepts worker requests too. Fail closed: every
+  // remote request 404s (the extension's "fetch unavailable" path renders
+  // the bar unfiltered), so the suite is offline and deterministic instead
+  // of depending on live GitHub rate limits. The page-level fixture routes
+  // are registered per-test and take precedence for the HTML documents, so
+  // they still win over this catch-all.
+  await context.route('https://**/*', route =>
+    route.fulfill({ status: 404, contentType: 'text/plain', body: 'stubbed by test' }));
   return { context, userDataDir };
 }
 
