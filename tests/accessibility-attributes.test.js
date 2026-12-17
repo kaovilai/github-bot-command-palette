@@ -428,14 +428,15 @@ test('text modal returns focus to the element that opened it on close', () => {
   assert.match(contentJs, /if \(opener && opener\.isConnected &&\s*\n\s*\(!active \|\| active === document\.body \|\| overlay\.contains\(active\)\)\) \{\s*\n\s*opener\.focus\(\);/);
 });
 
-test('job picker renders from a sorted copy, never mutating the shared jobs array', () => {
-  // renderJobs()'s `filtered` aliases the shared `jobs` array whenever the
-  // search box is empty; an in-place .sort() would scramble the list the
+test('job picker sorts a fresh filtered array, never the shared jobs array', () => {
+  // renderJobs()'s `filtered` is always built by .filter()/jobs.slice(), so
+  // the in-place .sort() can never scramble the shared `jobs` array the
   // live-status observer and the submit handler's jobsByName map were built
   // against.
-  assert.match(contentJs, /const sorted = filtered\.slice\(\)\.sort\(/);
-  assert.match(contentJs, /for \(const job of sorted\) \{/);
-  assert.doesNotMatch(contentJs, /for \(const job of filtered\) \{/);
+  assert.match(contentJs, /let filtered = searchFilter/);
+  assert.match(contentJs, /: jobs\.slice\(\);/);
+  assert.match(contentJs, /const sorted = filtered\.sort\(/);
+  assert.doesNotMatch(contentJs, /const sorted = jobs\.sort\(/);
 });
 
 test('pending-combo toasts outlive the combo window they describe', () => {

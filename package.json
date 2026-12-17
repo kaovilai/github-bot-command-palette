@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test tests/accessibility-attributes.test.js tests/config-manager.test.js tests/background.test.js tests/prow-plugin-map.test.js tests/content-helpers.test.js tests/combo-autosubmit.test.js tests/approve-review-sync.test.js tests/update-check.test.js tests/button-position.test.js tests/theme-setting.test.js tests/check-buttons-race.test.js tests/job-picker-race.test.js tests/command-group-collapse.test.js tests/attach-overlay.test.js tests/update-manifest.test.js",
     "package:crx": "./scripts/package-crx.sh",
-    "test:e2e": "playwright test tests/new-github-ui.spec.js"
+    "test:e2e": "playwright test tests/new-github-ui.spec.js tests/job-status-filter.spec.js"
   },
   "repository": {
     "type": "git",

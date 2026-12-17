@@ -183,6 +183,7 @@ function buildSandbox() {
     attachOverlay: (overlay, btn) => { btn.parentNode.appendChild(overlay); },
     showToast: () => {},
     matchesJobSearch: name => true,
+    matchesJobStatusFilter: () => true,
     requestAnimationFrame: () => {},
     setTimeout,
     clearTimeout,
