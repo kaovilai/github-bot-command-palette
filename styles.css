@@ -426,6 +426,10 @@ region li .ghbcp-check-btns {
 
 .ghbcp-job-picker-search {
   flex: 1;
+  /* Inputs have an intrinsic min-width (default `size`); without this the
+     search box can't shrink, so on narrow screens the status select + the
+     mobile 44px close button overflow the header. */
+  min-width: 0;
   padding: 8px 12px;
   font-size: 13px;
   border: none;
