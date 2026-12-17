@@ -116,32 +116,68 @@ test('status filter selects exactly the failed jobs', async () => {
     await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(4);
 
     // ── Live refresh while the picker is open ─────────────────────────────
-    // GitHub re-renders check rows in place (Prow polling). Flip the genuinely
-    // passed row to failed via the same DOM signals getCheckStatus reads
-    // (octicon class + description text) and assert the counts in the option
-    // labels and the filtered rows update without closing the picker.
-    const flipRowToFailed = () => page.evaluate(() => {
-      const row = [...document.querySelectorAll('section[aria-label="Checks"] li')]
-        .find(li => {
-          const name = li.querySelector('h4 a span');
-          return name && name.textContent.trim() === 'ci/prow/5.0-e2e-test-aws';
-        });
-      row.setAttribute('aria-label', 'ci/prow/5.0-e2e-test-aws');
-      const svg = row.querySelector('svg');
-      svg.classList.remove('octicon-check', 'color-fg-success');
-      svg.classList.add('octicon-x-circle-fill', 'color-fg-danger');
-      row.querySelector('span[class*="titleDescription"]').textContent = ' — Job failed.';
-    });
+    // GitHub re-renders check rows in place (Prow polling). Rewrite a row via
+    // the same DOM signals getCheckStatus/getCheckOverriddenBy read (octicon
+    // class, description text, aria-label) and assert the counts in the option
+    // labels, the filtered rows, and the selection all follow — without
+    // closing the picker.
+    const setRow = (name, svgClasses, description, ariaLabel) => page.evaluate(
+      ([jobName, classes, desc, label]) => {
+        const row = [...document.querySelectorAll('section[aria-label="Checks"] li')]
+          .find(li => {
+            const n = li.querySelector('h4 a span');
+            return n && n.textContent.trim() === jobName;
+          });
+        if (label !== null) row.setAttribute('aria-label', label);
+        const svg = row.querySelector('svg');
+        svg.setAttribute('class', classes);
+        if (desc !== null) row.querySelector('span[class*="titleDescription"]').textContent = desc;
+      },
+      [name, svgClasses, description, ariaLabel]
+    );
+    const FAILED_ICON = 'octicon octicon-x-circle-fill color-fg-danger';
+    const PASSED_ICON = 'octicon octicon-check color-fg-success';
+
+    // passed → failed: the row joins the Failed bucket mid-session.
     await statusSelect.selectOption('failed');
     await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(2);
-    await flipRowToFailed();
+    await setRow(PASSED, FAILED_ICON, ' — Job failed.', PASSED);
     await expect(statusSelect.locator('option', { hasText: 'Failed' })).toHaveText('Failed (3)');
     await expect(statusSelect.locator('option', { hasText: 'Passed' })).toHaveText('Passed (0)');
     await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(3);
     await expect(itemByName(PASSED)).toHaveCount(1);
 
-    // ...and the Passed bucket loses it the same way.
+    // Select under the failed filter, then failed → passed on a selected row:
+    // the row leaves the filtered view but the selection is preserved.
+    await picker.locator('.ghbcp-job-picker-select-all input[type="checkbox"]').check();
+    await expect(picker.locator('.ghbcp-job-picker-count')).toHaveText('3 selected');
+    await setRow(FAILED, PASSED_ICON, ' — Job succeeded.', FAILED);
+    await expect(statusSelect.locator('option', { hasText: 'Failed' })).toHaveText('Failed (2)');
+    await expect(statusSelect.locator('option', { hasText: 'Passed' })).toHaveText('Passed (1)');
+    await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(2);
+    await expect(itemByName(FAILED)).toHaveCount(0);
+    await expect(picker.locator('.ghbcp-job-picker-count')).toHaveText('3 selected');
+
+    // pending → overridden: the override marker moves the row into the
+    // Failed bucket (Prow shows it green, but the job failed) and badges it.
+    await setRow(
+      PENDING, PASSED_ICON, ' — Overridden by kaovilai',
+      `${PENDING} Overridden by kaovilai`
+    );
+    await expect(statusSelect.locator('option', { hasText: 'Failed' })).toHaveText('Failed (3)');
+    await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(3);
+    const flippedItem = itemByName(PENDING);
+    await expect(flippedItem).toHaveClass(/ghbcp-job-picker-item-overridden/);
+    await expect(flippedItem.locator('.ghbcp-job-badge-overridden')).toBeVisible();
+
+    // The Passed bucket holds exactly the row that went green mid-session.
     await statusSelect.selectOption('passed');
+    await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(1);
+    await expect(itemByName(FAILED)).toHaveCount(1);
+
+    // And emptying the bucket shows its empty state.
+    await setRow(FAILED, FAILED_ICON, ' — Job failed.', FAILED);
+    await expect(statusSelect.locator('option', { hasText: 'Passed' })).toHaveText('Passed (0)');
     await expect(picker.locator('.ghbcp-job-picker-empty')).toHaveText('No passed jobs');
   } finally {
     await context.close();
