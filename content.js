@@ -1905,6 +1905,10 @@ function mergeCollapsedState(storedKeys, recentToggles) {
 
     if (!jobs) {
       jobs = scrapeCheckNames();
+      // Deliberately NOT matchesJobStatusFilter(): that helper's overridden→failed
+      // bucketing is for retrigger selection (/test). This pre-filter serves the
+      // stock /override command, where an already-overridden (green) check is a
+      // no-op target — it must stay hidden, so 'failed' here means strictly red.
       if (filter === 'failed') {
         jobs = jobs.filter(j => j.status === 'failed');
       } else if (filter === 'pending') {
@@ -1937,26 +1941,40 @@ function mergeCollapsedState(storedKeys, recentToggles) {
 
     // Status filter, composed with the search box: pick "Failed" and then
     // "Select All" to queue exactly the failed checks. Overridden checks
-    // count as failed (see matchesJobStatusFilter). Counts in the labels are
-    // snapshots from picker open — the live-status observer can shift a
-    // dot, but the labels stay stable for the session.
+    // count as failed (see matchesJobStatusFilter). Counts are recomputed on
+    // every live-status refresh (refreshLiveStatuses).
     let statusFilter = 'all';
-    const countByFilter = { all: jobs.length, failed: 0, pending: 0, passed: 0 };
-    for (const j of jobs) {
-      if (matchesJobStatusFilter(j, 'failed')) countByFilter.failed++;
-      else if (matchesJobStatusFilter(j, 'pending')) countByFilter.pending++;
-      else if (matchesJobStatusFilter(j, 'passed')) countByFilter.passed++;
-    }
+    const countByFilter = { all: 0, failed: 0, pending: 0, passed: 0 };
+    const recountJobs = () => {
+      countByFilter.all = jobs.length;
+      countByFilter.failed = 0;
+      countByFilter.pending = 0;
+      countByFilter.passed = 0;
+      for (const j of jobs) {
+        if (matchesJobStatusFilter(j, 'failed')) countByFilter.failed++;
+        else if (matchesJobStatusFilter(j, 'pending')) countByFilter.pending++;
+        else countByFilter.passed++;
+      }
+    };
+    recountJobs();
     const statusSelect = document.createElement('select');
     statusSelect.className = 'ghbcp-job-picker-status';
     statusSelect.setAttribute('aria-label', 'Filter jobs by status');
     statusSelect.title = 'Filter jobs by status — overridden checks count as failed';
+    const statusOptions = {};
     for (const [value, label] of [['all', 'All'], ['failed', 'Failed'], ['pending', 'Pending'], ['passed', 'Passed']]) {
       const opt = document.createElement('option');
       opt.value = value;
-      opt.textContent = `${label} (${countByFilter[value]})`;
+      statusOptions[value] = { opt, label };
       statusSelect.appendChild(opt);
     }
+    const syncStatusLabels = () => {
+      for (const value of Object.keys(statusOptions)) {
+        const { opt, label } = statusOptions[value];
+        opt.textContent = `${label} (${countByFilter[value]})`;
+      }
+    };
+    syncStatusLabels();
     header.appendChild(statusSelect);
 
     const closeBtn = document.createElement('button');
@@ -2261,7 +2279,7 @@ function mergeCollapsedState(storedKeys, recentToggles) {
         const empty = document.createElement('div');
         empty.className = 'ghbcp-job-picker-empty';
         empty.textContent = searchFilter
-          ? 'No matching jobs'
+          ? (statusFilter !== 'all' ? `No matching ${statusFilter} jobs` : 'No matching jobs')
           : (statusFilter !== 'all' ? `No ${statusFilter} jobs` : 'No CI jobs found on this page');
         list.appendChild(empty);
         updateFooter();
@@ -2275,12 +2293,9 @@ function mergeCollapsedState(storedKeys, recentToggles) {
       // still easy to find and retrigger once its base-branch fix lands.
       const order = { failed: 0, pending: 1, passed: 2 };
       const sortRank = job => (job.overriddenBy ? 1.5 : order[job.status]);
-      // Sort a copy: `filtered` aliases the shared `jobs` array when the
-      // search box is empty, and an in-place sort would scramble the order
-      // the live-status observer and the submit handler's jobsByName map
-      // were built against (and re-sort an already-sorted list on every
-      // keystroke).
-      const sorted = filtered.slice().sort((a, b) => sortRank(a) - sortRank(b));
+      // `filtered` is always a fresh copy (search and/or status filter run
+      // through .filter()), so sorting in place is safe.
+      const sorted = filtered.sort((a, b) => sortRank(a) - sortRank(b));
 
       for (const job of sorted) {
         const overridden = !!job.overriddenBy;
@@ -2554,7 +2569,11 @@ function mergeCollapsedState(storedKeys, recentToggles) {
             changed = true;
           }
         }
-        if (changed) renderJobs(searchInput.value);
+        if (changed) {
+          recountJobs();
+          syncStatusLabels();
+          renderJobs(searchInput.value);
+        }
       };
       const watchTarget = document.querySelector(checksSectionSelector()) ||
                            document.querySelector('.merge-status-list');
