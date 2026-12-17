@@ -2575,8 +2575,13 @@ function mergeCollapsedState(storedKeys, recentToggles) {
           renderJobs(searchInput.value);
         }
       };
+      // New Overview UI: checks live inside the "Merge status" card, not a
+      // section[aria-label="Checks"] — without the third fallback the
+      // observer never attaches there and the dots/counts go stale on
+      // in-place status rewrites.
       const watchTarget = document.querySelector(checksSectionSelector()) ||
-                           document.querySelector('.merge-status-list');
+                           document.querySelector('.merge-status-list') ||
+                           document.querySelector('[aria-label="Merge status"]');
       if (watchTarget) {
         liveStatusObserver = new MutationObserver(() => {
           clearTimeout(refreshTimer);

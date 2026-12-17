@@ -155,6 +155,43 @@ test('new Overview: per-check controls appear on grouped Merge status rows', asy
   }
 });
 
+test('new Overview: picker status counts refresh when a check flips in place', async () => {
+  test.setTimeout(120000);
+  const { context } = await launchWithExtension();
+  try {
+    const page = await context.newPage();
+    await page.route(OVERVIEW_URL, route => route.fulfill({
+      status: 200, contentType: 'text/html; charset=utf-8', body: OVERVIEW_HTML,
+    }));
+    await page.goto(OVERVIEW_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await expect(page.locator('.ghbcp-command-bar')).toBeVisible({ timeout: 60000 });
+
+    await page.locator('.ghbcp-command-bar button', { hasText: 'Test...' }).click();
+    const picker = page.locator('.ghbcp-job-picker');
+    await expect(picker).toBeVisible({ timeout: 10000 });
+    const statusSelect = picker.locator('.ghbcp-job-picker-status');
+    await expect(statusSelect).toBeVisible();
+    // Fixture: three failing rows (unit-test, tide, unit-tests) + one passed
+    // (pipeline-gate), scraped off the Merge status card.
+    await expect(statusSelect.locator('option', { hasText: 'Failed' })).toHaveText('Failed (3)');
+
+    // Flip the passed row's status text in place — the observer must watch
+    // the Merge status card in this UI (no section[aria-label="Checks"]).
+    await page.evaluate(() => {
+      [...document.querySelectorAll('region[aria-label="Merge status"] [role="listitem"]')]
+        .find(li => {
+          const a = li.querySelector('h4 a');
+          return a && a.textContent.trim() === 'ci/pipeline-gate';
+        })
+        .querySelector('span').textContent = '— Job failed.';
+    });
+    await expect(statusSelect.locator('option', { hasText: 'Failed' })).toHaveText('Failed (4)', { timeout: 10000 });
+    await expect(statusSelect.locator('option', { hasText: 'Passed' })).toHaveText('Passed (0)', { timeout: 10000 });
+  } finally {
+    await context.close();
+  }
+});
+
 test('new Changes: review drawer gets the command bar', async () => {
   test.setTimeout(180000);
   const { context } = await launchWithExtension();
