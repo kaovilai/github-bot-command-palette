@@ -114,6 +114,35 @@ test('status filter selects exactly the failed jobs', async () => {
     // Back to All: every fixture row is listed again.
     await statusSelect.selectOption('all');
     await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(4);
+
+    // ── Live refresh while the picker is open ─────────────────────────────
+    // GitHub re-renders check rows in place (Prow polling). Flip the genuinely
+    // passed row to failed via the same DOM signals getCheckStatus reads
+    // (octicon class + description text) and assert the counts in the option
+    // labels and the filtered rows update without closing the picker.
+    const flipRowToFailed = () => page.evaluate(() => {
+      const row = [...document.querySelectorAll('section[aria-label="Checks"] li')]
+        .find(li => {
+          const name = li.querySelector('h4 a span');
+          return name && name.textContent.trim() === 'ci/prow/5.0-e2e-test-aws';
+        });
+      row.setAttribute('aria-label', 'ci/prow/5.0-e2e-test-aws');
+      const svg = row.querySelector('svg');
+      svg.classList.remove('octicon-check', 'color-fg-success');
+      svg.classList.add('octicon-x-circle-fill', 'color-fg-danger');
+      row.querySelector('span[class*="titleDescription"]').textContent = ' — Job failed.';
+    });
+    await statusSelect.selectOption('failed');
+    await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(2);
+    await flipRowToFailed();
+    await expect(statusSelect.locator('option', { hasText: 'Failed' })).toHaveText('Failed (3)');
+    await expect(statusSelect.locator('option', { hasText: 'Passed' })).toHaveText('Passed (0)');
+    await expect(picker.locator('.ghbcp-job-picker-item')).toHaveCount(3);
+    await expect(itemByName(PASSED)).toHaveCount(1);
+
+    // ...and the Passed bucket loses it the same way.
+    await statusSelect.selectOption('passed');
+    await expect(picker.locator('.ghbcp-job-picker-empty')).toHaveText('No passed jobs');
   } finally {
     await context.close();
     fs.rmSync(userDataDir, { recursive: true, force: true });
