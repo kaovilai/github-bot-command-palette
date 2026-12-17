@@ -457,6 +457,24 @@ region li .ghbcp-check-btns {
   box-shadow: inset 0 -2px 0 var(--ghbcp-primary);
 }
 
+.ghbcp-job-picker-status {
+  flex-shrink: 0;
+  align-self: stretch;
+  padding: 0 8px;
+  max-width: 130px;
+  border: none;
+  border-left: 1px solid var(--ghbcp-border);
+  background: var(--ghbcp-bg);
+  color: var(--ghbcp-text);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.ghbcp-job-picker-status:focus {
+  box-shadow: inset 0 -2px 0 var(--ghbcp-primary);
+}
+
 .ghbcp-job-picker-list {
   max-height: 280px;
   overflow-y: auto;

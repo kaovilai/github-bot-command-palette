@@ -430,6 +430,26 @@ function matchesJobSearch(name, query) {
 }
 
 /**
+ * Match a job against the job picker's status filter. The picker groups an
+ * overridden check with failed jobs: Prow last reported that job failing and
+ * only marked its context green via /override, so for retrigger-selection
+ * purposes it is a failed job. 'all' matches every job.
+ * Pure function, no chrome/DOM globals touched.
+ * @param {Object} job - Job entry ({status, overriddenBy}).
+ * @param {string} filter - 'all' | 'failed' | 'pending' | 'passed'.
+ * @returns {boolean}
+ */
+function matchesJobStatusFilter(job, filter) {
+  if (!filter || filter === 'all') return true;
+  const overridden = !!(job && job.overriddenBy);
+  const status = job && job.status;
+  if (filter === 'failed') return status === 'failed' || overridden;
+  if (filter === 'pending') return status === 'pending' && !overridden;
+  if (filter === 'passed') return status === 'passed' && !overridden;
+  return true;
+}
+
+/**
  * Join already-sanitized picker selections into the command text to post,
  * per the command's joinMode:
  *   ''                     → one command per entry, newline-joined. For
@@ -1915,6 +1935,30 @@ function mergeCollapsedState(storedKeys, recentToggles) {
     searchInput.setAttribute('aria-label', 'Search CI jobs');
     header.appendChild(searchInput);
 
+    // Status filter, composed with the search box: pick "Failed" and then
+    // "Select All" to queue exactly the failed checks. Overridden checks
+    // count as failed (see matchesJobStatusFilter). Counts in the labels are
+    // snapshots from picker open — the live-status observer can shift a
+    // dot, but the labels stay stable for the session.
+    let statusFilter = 'all';
+    const countByFilter = { all: jobs.length, failed: 0, pending: 0, passed: 0 };
+    for (const j of jobs) {
+      if (matchesJobStatusFilter(j, 'failed')) countByFilter.failed++;
+      else if (matchesJobStatusFilter(j, 'pending')) countByFilter.pending++;
+      else if (matchesJobStatusFilter(j, 'passed')) countByFilter.passed++;
+    }
+    const statusSelect = document.createElement('select');
+    statusSelect.className = 'ghbcp-job-picker-status';
+    statusSelect.setAttribute('aria-label', 'Filter jobs by status');
+    statusSelect.title = 'Filter jobs by status — overridden checks count as failed';
+    for (const [value, label] of [['all', 'All'], ['failed', 'Failed'], ['pending', 'Pending'], ['passed', 'Passed']]) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = `${label} (${countByFilter[value]})`;
+      statusSelect.appendChild(opt);
+    }
+    header.appendChild(statusSelect);
+
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'ghbcp-job-picker-close';
@@ -2206,14 +2250,19 @@ function mergeCollapsedState(storedKeys, recentToggles) {
 
     function renderJobs(searchFilter) {
       list.innerHTML = '';
-      const filtered = searchFilter
+      let filtered = searchFilter
         ? jobs.filter(j => matchesJobSearch(j.name, searchFilter))
-        : jobs;
+        : jobs.slice();
+      if (statusFilter !== 'all') {
+        filtered = filtered.filter(j => matchesJobStatusFilter(j, statusFilter));
+      }
 
       if (filtered.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'ghbcp-job-picker-empty';
-        empty.textContent = searchFilter ? 'No matching jobs' : 'No CI jobs found on this page';
+        empty.textContent = searchFilter
+          ? 'No matching jobs'
+          : (statusFilter !== 'all' ? `No ${statusFilter} jobs` : 'No CI jobs found on this page');
         list.appendChild(empty);
         updateFooter();
         return;
@@ -2426,6 +2475,10 @@ function mergeCollapsedState(storedKeys, recentToggles) {
     });
 
     searchInput.addEventListener('input', () => renderJobs(searchInput.value));
+    statusSelect.addEventListener('change', () => {
+      statusFilter = statusSelect.value;
+      renderJobs(searchInput.value);
+    });
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { closePicker(); }
       if (e.key === 'ArrowDown') {

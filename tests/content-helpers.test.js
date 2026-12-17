@@ -26,12 +26,13 @@ const snippet = contentJs.slice(startIdx, endIdx);
 
 const ctx = {};
 vm.runInNewContext(snippet, ctx);
-const { parseActionsRunJobIds, parseRehearsalCheckContext, computePresubmitContextShortName, findRehearsalJobMatch, findOwnRowAnchor, matchesJobSearch, buildJoinedCommandText, extractErrorLines, sanitizeLiveLogic, shouldHandleShortcutKey, parseOverrideDescription } = ctx;
+const { parseActionsRunJobIds, parseRehearsalCheckContext, computePresubmitContextShortName, findRehearsalJobMatch, findOwnRowAnchor, matchesJobSearch, matchesJobStatusFilter, buildJoinedCommandText, extractErrorLines, sanitizeLiveLogic, shouldHandleShortcutKey, parseOverrideDescription } = ctx;
 assert.equal(typeof parseActionsRunJobIds, 'function', 'parseActionsRunJobIds should have been extracted');
 assert.equal(typeof parseRehearsalCheckContext, 'function', 'parseRehearsalCheckContext should have been extracted');
 assert.equal(typeof computePresubmitContextShortName, 'function', 'computePresubmitContextShortName should have been extracted');
 assert.equal(typeof findRehearsalJobMatch, 'function', 'findRehearsalJobMatch should have been extracted');
 assert.equal(typeof matchesJobSearch, 'function', 'matchesJobSearch should have been extracted');
+assert.equal(typeof matchesJobStatusFilter, 'function', 'matchesJobStatusFilter should have been extracted');
 assert.equal(typeof buildJoinedCommandText, 'function', 'buildJoinedCommandText should have been extracted');
 assert.equal(typeof extractErrorLines, 'function', 'extractErrorLines should have been extracted');
 assert.equal(typeof sanitizeLiveLogic, 'function', 'sanitizeLiveLogic should have been extracted');
@@ -306,6 +307,41 @@ test('matchesJobSearch: unordered fallback is skipped for 1-2 character terms', 
 test('matchesJobSearch: empty or whitespace-only query matches everything', () => {
   assert.equal(matchesJobSearch('anything', ''), true);
   assert.equal(matchesJobSearch('anything', '   '), true);
+});
+
+// ── matchesJobStatusFilter ──────────────────────────────────────────────────
+
+test('matchesJobStatusFilter: all matches every job', () => {
+  assert.equal(matchesJobStatusFilter({ status: 'failed' }, 'all'), true);
+  assert.equal(matchesJobStatusFilter({ status: 'pending' }, 'all'), true);
+  assert.equal(matchesJobStatusFilter({ status: 'passed' }, 'all'), true);
+  assert.equal(matchesJobStatusFilter({ status: 'passed', overriddenBy: 'alice' }, 'all'), true);
+});
+
+test('matchesJobStatusFilter: failed matches failed and overridden jobs', () => {
+  assert.equal(matchesJobStatusFilter({ status: 'failed' }, 'failed'), true);
+  // Prow reports overridden checks as green, but the job itself failed —
+  // selecting "failed tests" must include them.
+  assert.equal(matchesJobStatusFilter({ status: 'passed', overriddenBy: 'alice' }, 'failed'), true);
+  assert.equal(matchesJobStatusFilter({ status: 'pending' }, 'failed'), false);
+  assert.equal(matchesJobStatusFilter({ status: 'passed' }, 'failed'), false);
+});
+
+test('matchesJobStatusFilter: pending matches only pending jobs', () => {
+  assert.equal(matchesJobStatusFilter({ status: 'pending' }, 'pending'), true);
+  assert.equal(matchesJobStatusFilter({ status: 'failed' }, 'pending'), false);
+  assert.equal(matchesJobStatusFilter({ status: 'passed' }, 'pending'), false);
+});
+
+test('matchesJobStatusFilter: passed excludes overridden jobs', () => {
+  assert.equal(matchesJobStatusFilter({ status: 'passed' }, 'passed'), true);
+  assert.equal(matchesJobStatusFilter({ status: 'passed', overriddenBy: 'alice' }, 'passed'), false);
+  assert.equal(matchesJobStatusFilter({ status: 'failed' }, 'passed'), false);
+});
+
+test('matchesJobStatusFilter: unknown filter value matches everything', () => {
+  assert.equal(matchesJobStatusFilter({ status: 'failed' }, 'bogus'), true);
+  assert.equal(matchesJobStatusFilter({ status: 'failed' }, ''), true);
 });
 
 // ── buildJoinedCommandText ───────────────────────────────────────────────────

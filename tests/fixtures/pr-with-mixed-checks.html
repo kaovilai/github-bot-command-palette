@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!--
+  Stand-in PR page for tests/job-status-filter.spec.js. Four check rows
+  covering every status bucket the job picker can show, so the status
+  filter can be exercised end to end:
+    - ci/prow/5.0-e2e-test-aws        genuinely passed (green check)
+    - ci/prow/5.1-e2e-test-aws        genuinely failed (red x)
+    - ci/prow/5.0-virt-kdm-e2e-test-aws  overridden: green row, but Prow
+      last reported it failed — the filter must bucket it as failed
+    - ci/prow/5.2-images              pending (yellow dot)
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>fixture: PR with mixed check statuses</title>
+</head>
+<body>
+  <main class="container-xl">
+    <section aria-label="Checks">
+      <ul class="list-style-none">
+        <li aria-label="ci/prow/5.0-e2e-test-aws">
+          <div class="d-flex flex-items-center">
+            <svg class="octicon octicon-check color-fg-success" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"></svg>
+            <h4 class="f5">
+              <a href="https://prow.ci.openshift.org/view/gs/test-platform-results-public/pr-logs/pull/openshift_oadp-operator/2493/pull-ci-openshift-oadp-operator-oadp-dev-5.0-e2e-test-aws/2118058375735414000"><span>ci/prow/5.0-e2e-test-aws</span></a>
+            </h4>
+            <span class="StatusCheckRow-module__titleDescription__uQ3cm"><span></span> — Job succeeded.</span>
+          </div>
+        </li>
+        <li aria-label="ci/prow/5.1-e2e-test-aws">
+          <div class="d-flex flex-items-center">
+            <svg class="octicon octicon-x-circle-fill color-fg-danger" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"></svg>
+            <h4 class="f5">
+              <a href="https://prow.ci.openshift.org/view/gs/test-platform-results-public/pr-logs/pull/openshift_oadp-operator/2493/pull-ci-openshift-oadp-operator-oadp-dev-5.1-e2e-test-aws/2118058375735414001"><span>ci/prow/5.1-e2e-test-aws</span></a>
+            </h4>
+            <span class="StatusCheckRow-module__titleDescription__uQ3cm"><span></span> — Job failed.</span>
+          </div>
+        </li>
+        <li aria-label="ci/prow/5.0-virt-kdm-e2e-test-aws Overridden by kaovilai">
+          <div class="d-flex flex-items-center">
+            <svg class="octicon octicon-check color-fg-success" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"></svg>
+            <h4 class="f5">
+              <a href="https://prow.ci.openshift.org/view/gs/test-platform-results-public/pr-logs/pull/openshift_oadp-operator/2493/pull-ci-openshift-oadp-operator-oadp-dev-5.0-virt-kdm-e2e-test-aws/2118058375735414784"><span>ci/prow/5.0-virt-kdm-e2e-test-aws</span></a>
+            </h4>
+            <span class="StatusCheckRow-module__titleDescription__uQ3cm"><span></span> — Overridden by kaovilai</span>
+          </div>
+        </li>
+        <li aria-label="ci/prow/5.2-images">
+          <div class="d-flex flex-items-center">
+            <svg class="octicon octicon-dot-fill color-fg-attention" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"></svg>
+            <h4 class="f5">
+              <a href="https://prow.ci.openshift.org/view/gs/test-platform-results-public/pr-logs/pull/openshift_oadp-operator/2493/pull-ci-openshift-oadp-operator-oadp-dev-5.2-images/2118058375735414999"><span>ci/prow/5.2-images</span></a>
+            </h4>
+            <span class="StatusCheckRow-module__titleDescription__uQ3cm"><span></span> — Queued.</span>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <div class="js-discussion" id="discussion_bucket">
+      <form class="js-new-comment-form">
+        <textarea id="new_comment_field" name="comment[body]"></textarea>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
