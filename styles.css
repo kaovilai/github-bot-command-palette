@@ -479,6 +479,17 @@ region li .ghbcp-check-btns {
   box-shadow: inset 0 -2px 0 var(--ghbcp-primary);
 }
 
+/* Forced-colors mode (Windows high contrast) suppresses box-shadow — the
+   only focus indicator the search box and status select have. Restore a
+   visible outline there. */
+@media (forced-colors: active) {
+  .ghbcp-job-picker-search:focus,
+  .ghbcp-job-picker-status:focus {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+  }
+}
+
 .ghbcp-job-picker-list {
   max-height: 280px;
   overflow-y: auto;
